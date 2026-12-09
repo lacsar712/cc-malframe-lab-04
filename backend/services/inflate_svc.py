@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services import chain_lock
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -58,13 +59,19 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    was_closed = chain_lock.inflate_is_closed(old.get("status"))
     with connect() as conn:
         conn.execute(
             "UPDATE inflate_job SET status=?, updated_at=? WHERE id=?",
             (status, now_iso(), item_id),
         )
         conn.commit()
-    audit("inflate_job", item_id, "status", str(old.get("status")) + " -> " + status, actor)
+    # 任何路径把膨胀流推进收口态，都冻结收口前的影子展档意图。
+    frozen = 0
+    if not was_closed and chain_lock.inflate_is_closed(status):
+        frozen = chain_lock.freeze_preclosure_shadows(old.get("job_no"))
+    audit("inflate_job", item_id, "status", str(old.get("status")) + " -> " + status
+          + (f"（冻结影子展档 {frozen} 行）" if frozen else ""), actor)
     item = get_item(item_id)
     if not item:
         raise ValueError("记录不存在")
@@ -88,6 +95,20 @@ def page_bundle() -> dict[str, Any]:
         "summary": summarize(),
         "note": "压缩层解压写口服务本工序；下游联读走 mal_gate。",
         "key_field": "job_no",
+    }
+
+
+def board() -> dict[str, Any]:
+    """解压列表首屏聚合：解压主档 + 收口锁台账（与归档/校验同一现行口径）。"""
+    from services.mal_gate import triage as gate_triage
+    from services import chain_lock
+    return {
+        "title": "压缩层解压",
+        "items": list_items(200),
+        "summary": summarize(),
+        "locks": {"keys": chain_lock.lock_board()},
+        "reconcile": chain_lock.reconcile(),
+        "triage": gate_triage(),
     }
 
 def infl_check_01() -> str:

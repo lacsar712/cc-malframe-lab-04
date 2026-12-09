@@ -1,16 +1,31 @@
-/* 畸形字节流台 · 压缩层解压 */
+/* 畸形字节流台 · 压缩层解压（解压列表路：收口 + 抢展档第二路） */
 (function () {
   const api = "/api/inflate";
   const title = "压缩层解压";
+
   async function refresh() {
-    const rows = await MF.get(api);
-    MF.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "job_no"]);
-    const sum = await MF.get(api + "/summary");
-    document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    const b = await MF.get(api + "/board");
+    MF.renderTable(document.getElementById("data-table"), b.items || [], ["id", "status", "job_no", "frame_no"]);
+    document.getElementById("summary-box").textContent = JSON.stringify(b.summary, null, 2);
+    MFLock.renderKeyBoard(document.getElementById("lock-board"), b.locks, {
+      mode: "inflate",
+      expandRoute: "/api/inflate/expand",
+      routeLabel: "解压列表路"
+    });
+    MFLock.renderRecon(document.getElementById("recon-box"), b.reconcile);
+    MF.renderTriage(document.getElementById("triage-hint"), b.triage);
   }
+
   function bind() {
     MF.wireChrome();
-    document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => MF.flash(e, true));
+    document.getElementById("btn-refresh").onclick = () =>
+      refresh().catch((e) => MF.flash(e, true));
+    const lr = document.getElementById("btn-lock-refresh");
+    if (lr) lr.onclick = () => refresh().then(() => MF.flash("收口锁台账已刷新", false)).catch((e) => MF.flash(e, true));
+
+    // 收口按钮 + 本页展档按钮（与归档详情路共用后端串行锁，两路并发只一笔成功）
+    MFLock.bindActions(document.getElementById("lock-board"), refresh);
+
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -41,13 +56,15 @@
       } catch (ex) { MF.flash(ex, true); }
     };
   }
-  function start() {
+
+  async function start() {
     bind();
-    setTimeout(async () => {
-      try { await MF.boot(title); await refresh(); }
-      catch (e) { MF.flash(e, true); }
-    }, 50);
+    try {
+      await MF.boot(title, { chainHint: false });
+      await refresh();
+    } catch (e) { MF.flash(e, true); }
   }
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

@@ -1,16 +1,26 @@
-/* 畸形字节流台 · 校验和核验 */
+/* 畸形字节流台 · 校验和核验（校验排队面：收口锁对账灯） */
 (function () {
   const api = "/api/checksums";
   const title = "校验和核验";
+
   async function refresh() {
-    const rows = await MF.get(api);
-    MF.renderTable(document.getElementById("data-table"), rows.items || [], ["id", "status", "chk_no"]);
-    const sum = await MF.get(api + "/summary");
-    document.getElementById("summary-box").textContent = JSON.stringify(sum, null, 2);
+    const b = await MF.get(api + "/board");
+    MF.renderTable(document.getElementById("data-table"), b.items || [],
+      ["id", "status", "chk_no", "arc_no"]);
+    document.getElementById("summary-box").textContent = JSON.stringify(b.summary, null, 2);
+    MFLock.renderQueue(document.getElementById("queue-board"), b.queue);
+    MFLock.renderKeyBoard(document.getElementById("lock-board"), b.locks, { readOnly: true });
+    MFLock.renderRecon(document.getElementById("recon-box"), b.reconcile);
+    MF.renderTriage(document.getElementById("triage-hint"), b.triage);
   }
+
   function bind() {
     MF.wireChrome();
-    document.getElementById("btn-refresh").onclick = () => refresh().catch((e) => MF.flash(e, true));
+    document.getElementById("btn-refresh").onclick = () =>
+      refresh().catch((e) => MF.flash(e, true));
+    const qr = document.getElementById("btn-queue-refresh");
+    if (qr) qr.onclick = () => refresh().then(() => MF.flash("校验排队已对账刷新", false)).catch((e) => MF.flash(e, true));
+
     document.getElementById("action-form").onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -41,13 +51,15 @@
       } catch (ex) { MF.flash(ex, true); }
     };
   }
-  function start() {
+
+  async function start() {
     bind();
-    setTimeout(async () => {
-      try { await MF.boot(title); await refresh(); }
-      catch (e) { MF.flash(e, true); }
-    }, 50);
+    try {
+      await MF.boot(title, { chainHint: false });
+      await refresh();
+    } catch (e) { MF.flash(e, true); }
   }
+
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

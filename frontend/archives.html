@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>畸形字节流台 · 归档展开</title>
   <link rel="stylesheet" href="/static/css/malframe.css" />
 </head>
@@ -12,30 +13,54 @@
 <button type="button" id="btn-logout">退出</button></nav>
   <div class="mf-main">
     <header class="mf-head">
-      <h1>归档展开</h1>
+      <h1>归档展开 · 收口锁台账</h1>
       <p class="muted">样本入库 → 魔数帧解析 → 压缩解压 → 归档展开 → 校验核验 → 对抗报告 → 放行签发</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
-    <section class="card">
-      <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
-      <div id="data-table"></div>
+
+    <section class="card wf-card" id="waterfall-card" aria-label="首屏瀑布预算">
+      <div class="card-head">
+        <h2>归档台首屏 · 瀑布预算指示</h2>
+        <span id="waterfall-budget" class="wf-indicator pending" data-pass="pending">瀑布预算测量中…</span>
+      </div>
+      <div id="waterfall-detail" class="wf-detail mono muted"></div>
     </section>
-    <section class="card">
-      <h2>本工序写入</h2>
-      <form id="action-form" class="grid-form" data-write-only>
-        <label>展档单号<input name="arc_no" type="text" required /></label>
-        <label>解压单号<input name="job_no" type="text" required /></label>
-        <label>内层条目<input name="inner_count" type="number" required /></label>
-        <label>嵌套深度<input name="depth" type="number" required /></label>
-        <label>status<input name="status" type="text" required /></label>
-        <label>note<input name="note" type="text"  /></label>
-        <button type="submit" data-write-only>提交写入</button>
-      </form>
+
+    <section class="card" id="lock-card">
+      <div class="card-head">
+        <h2>归档详情 · 收口锁（同一业务键唯一现行态）</h2>
+        <button type="button" id="btn-lock-refresh">刷新锁态</button>
+      </div>
+      <p class="muted lock-rule-line">膨胀流未收口 → 三面同亮「收口锁」，此处呈展档拒因且展档不可点；收口后 → 本键只呈「可展档」现行态。未收口徽与可展档徽禁并写。</p>
+      <div id="lock-board" class="lock-board" aria-live="polite">加载收口锁台账…</div>
     </section>
+
+    <section class="card" id="recon-card">
+      <h2>账实对账 · 解压主档 / 展档边 / 校验预占边</h2>
+      <div id="recon-box" class="recon-box">加载对账…</div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>在仓展档数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div id="data-table" class="table-reserve"></div>
+      <details class="raw-form-wrap">
+        <summary>手工展档登记（同一收口锁写口，未收口整笔拒绝）</summary>
+        <form id="action-form" class="grid-form" data-write-only>
+          <label>展档单号<input name="arc_no" type="text" required placeholder="ARC-xxxx" /></label>
+          <label>解压单号（业务键）<input name="job_no" type="text" required placeholder="INF-OPEN" /></label>
+          <label>内层条目<input name="inner_count" type="number" value="1" required /></label>
+          <label>嵌套深度<input name="depth" type="number" value="1" required /></label>
+          <label>status<input name="status" type="text" value="已展" required /></label>
+          <label>note<input name="note" type="text" placeholder="可留空" /></label>
+          <button type="submit" data-write-only>提交展档写口</button>
+        </form>
+      </details>
+    </section>
+
     <section class="card">
       <h2>工序汇总</h2>
-      <pre id="summary-box" class="mono"></pre>
+      <pre id="summary-box" class="mono">加载中…</pre>
     </section>
     <section class="card">
       <h2>联读</h2>
@@ -61,6 +86,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/lockboard.js"></script>
   <script src="/static/js/pages/archives.js"></script>
 </body>
 </html>

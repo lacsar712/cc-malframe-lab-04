@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>畸形字节流台 · 压缩层解压</title>
   <link rel="stylesheet" href="/static/css/malframe.css" />
 </head>
@@ -17,9 +18,18 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card" id="lock-card">
+      <div class="card-head">
+        <h2>解压列表 · 膨胀流收口锁</h2>
+        <button type="button" id="btn-lock-refresh">刷新锁态</button>
+      </div>
+      <p class="muted lock-rule-line">膨胀流未收口即亮「收口锁」：本页与归档详情、校验排队三面同口径；可在此执行「收口」，收口后该业务键只呈可展档现行态。</p>
+      <div id="lock-board" class="lock-board" aria-live="polite">加载收口锁台账…</div>
+      <div id="recon-box" class="recon-box" style="margin-top:10px">加载对账…</div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
-      <div id="data-table"></div>
+      <div id="data-table" class="table-reserve"></div>
     </section>
     <section class="card">
       <h2>本工序写入</h2>
@@ -61,6 +71,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/lockboard.js"></script>
   <script src="/static/js/pages/inflate.js"></script>
 </body>
 </html>

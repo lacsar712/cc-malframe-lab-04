@@ -162,6 +162,85 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             return json_bytes({"error": "unknown codec action"}, 404) + (None, None, None)
         return json_bytes(res) + (None, None, None)
 
+    # ---- INF-OPEN 收口锁：三面统一台账 / 账实对账 / 收口 / 展档写口 ----
+    from services import chain_lock
+
+    def _json_resp(data, status: int = 200):
+        st, b, ct = json_bytes(data, status)
+        return st, b, ct, None, None, None
+
+    if method == "GET" and path == "/api/chain/locks":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _json_resp({"error": "未登录"}, 401)
+        return _json_resp({"keys": chain_lock.lock_board()})
+
+    if method == "GET" and path == "/api/chain/reconcile":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _json_resp({"error": "未登录"}, 401)
+        return _json_resp(chain_lock.reconcile())
+
+    if method == "GET" and path == "/api/checksums/queue":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _json_resp({"error": "未登录"}, 401)
+        from services import checksums_svc
+        return _json_resp(checksums_svc.queue())
+
+    if method == "GET" and path == "/api/checksums/board":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _json_resp({"error": "未登录"}, 401)
+        from services import checksums_svc
+        return _json_resp(checksums_svc.board())
+
+    if method == "GET" and path == "/api/archives/board":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _json_resp({"error": "未登录"}, 401)
+        from services import archives_svc
+        return _json_resp(archives_svc.board())
+
+    if method == "GET" and path == "/api/inflate/board":
+        try:
+            require_login(req)
+        except PermissionError:
+            return _json_resp({"error": "未登录"}, 401)
+        from services import inflate_svc
+        return _json_resp(inflate_svc.board())
+
+    if method == "POST" and path == "/api/inflate/close":
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return _json_resp({"error": str(e)}, 401 if str(e) == "未登录" else 403)
+        try:
+            out = chain_lock.seal_job(body or {}, u["username"])
+        except chain_lock.ChainLockError as e:
+            return _json_resp({"error": e.message, "code": e.code, **(e.extra or {})}, e.http_status)
+        except ValueError as e:
+            return _json_resp({"error": str(e)}, 400)
+        return _json_resp(out)
+
+    if method == "POST" and path in ("/api/chain/expand", "/api/archives/expand", "/api/inflate/expand"):
+        try:
+            u = require_write(req)
+        except PermissionError as e:
+            return _json_resp({"error": str(e)}, 401 if str(e) == "未登录" else 403)
+        try:
+            out = chain_lock.request_expand(body or {}, u["username"], route=path)
+        except chain_lock.ChainLockError as e:
+            return _json_resp({"error": e.message, "code": e.code, **(e.extra or {})}, e.http_status)
+        except ValueError as e:
+            return _json_resp({"error": str(e)}, 400)
+        return _json_resp(out)
+
     from services import API_MAP
     for slug, modname in API_MAP.items():
         base = f"/api/{slug}"
@@ -187,6 +266,8 @@ def handle(method: str, path: str, body: dict | None, cookies: dict, headers: di
             svc = import_module(f"services.{modname}")
             try:
                 item = svc.create_item(body or {}, u["username"])
+            except chain_lock.ChainLockError as e:
+                return json_bytes({"error": e.message, "code": e.code, **(e.extra or {})}, e.http_status) + (None, None, None)
             except ValueError as e:
                 return json_bytes({"error": str(e)}, 400) + (None, None, None)
             return json_bytes({"item": item}) + (None, None, None)

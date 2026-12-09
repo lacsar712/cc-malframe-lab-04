@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services import chain_lock
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -20,35 +21,32 @@ def get_item(item_id: int) -> dict[str, Any] | None:
 
 def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     data = dict(payload or {})
-    data.setdefault("status", "草稿")
     data.setdefault("note", "")
     for key in ['arc_no', 'job_no', 'inner_count', 'depth']:
         if data.get(key) in (None, ""):
             raise ValueError(f"{key}不能为空")
-    if "inner_count" in data and "inner_count" != "fixture_path":
-        try:
-            if data["inner_count"] not in ("", None):
-                data["inner_count"] = float(data["inner_count"])
-        except (TypeError, ValueError):
-            pass
-    data["created_at"] = now_iso()
-    data["updated_at"] = now_iso()
-    data["actor"] = actor or "system"
-    cols = ['arc_no', 'job_no', 'inner_count', 'depth', 'status', 'note', 'actor', 'created_at', 'updated_at']
-    values = [data.get(c) for c in cols]
-    ph = ", ".join("?" for _ in cols)
-    with connect() as conn:
-        cur = conn.execute(
-            "INSERT INTO archive_expand (" + ", ".join(cols) + ") VALUES (" + ph + ")",
-            values,
-        )
-        conn.commit()
-        item_id = int(cur.lastrowid)
-    audit("archive_expand", item_id, "create", "归档展开写入", actor)
-    item = get_item(item_id)
-    if not item:
-        raise ValueError("写入后读取失败")
-    return item
+    # 归档写口即展档写口：统一走收口锁守卫 + 业务键串行 + 主行/预占边/占位同事务。
+    # 未收口整笔拒绝（ChainLockError 由 http_core 转 409 结构化响应）；
+    # 两路并发抢同一膨胀单时只有一笔成功，杜绝双成功与主行边键撕裂。
+    out = chain_lock.request_expand(data, actor or "system", route="/api/archives")
+    return out["archive"]
+
+
+def board() -> dict[str, Any]:
+    """归档台首屏聚合：在仓行 + 汇总 + 收口锁台账 + 三面账实对账 + 阻断队列。
+
+    一次请求拿齐首屏所需，压窄归档台请求瀑布。
+    """
+    from services.mal_gate import triage as gate_triage
+    return {
+        "title": "归档展开",
+        "items": list_items(200),
+        "summary": summarize(),
+        "locks": {"keys": chain_lock.lock_board()},
+        "reconcile": chain_lock.reconcile(),
+        "triage": gate_triage(),
+        "budget_hint": {"max_requests": 12, "max_wall_ms": 2500, "max_cls": 0.1},
+    }
 
 
 def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," />
   <title>畸形字节流台 · 校验和核验</title>
   <link rel="stylesheet" href="/static/css/malframe.css" />
 </head>
@@ -17,9 +18,22 @@
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
+    <section class="card" id="queue-card">
+      <div class="card-head">
+        <h2>校验排队 · 收口对账（假绿纠正）</h2>
+        <button type="button" id="btn-queue-refresh">刷新排队</button>
+      </div>
+      <p class="muted lock-rule-line">排队灯只按「挂靠展档是否过收口锁 + 摘要是否一致」独立判定，不随归档列表筛选变色；未收口影子展档一律红灯，不得刷成可核验齐套。</p>
+      <div id="queue-board" class="queue-board table-reserve">加载校验排队…</div>
+    </section>
+    <section class="card" id="lock-card">
+      <h2>校验排队视角 · 业务键收口锁（只读现行态）</h2>
+      <div id="lock-board" class="lock-board">加载收口锁台账…</div>
+      <div id="recon-box" class="recon-box" style="margin-top:10px">加载对账…</div>
+    </section>
     <section class="card">
       <div class="card-head"><h2>在仓数据</h2><button type="button" id="btn-refresh">刷新</button></div>
-      <div id="data-table"></div>
+      <div id="data-table" class="table-reserve"></div>
     </section>
     <section class="card">
       <h2>本工序写入</h2>
@@ -61,6 +75,7 @@
     </section>
   </div>
   <script src="/static/js/common.js"></script>
+  <script src="/static/js/lockboard.js"></script>
   <script src="/static/js/pages/checksums.js"></script>
 </body>
 </html>

@@ -33,7 +33,7 @@ window.MF = {
     if (["正式", "已签发", "已完成"].some((x) => s.includes(x))) return '<span class="chip ok">' + s + "</span>";
     return '<span class="chip">' + s + "</span>";
   },
-  async boot(title) {
+  async boot(title, opts) {
     this.wireChrome();
     let me = null;
     try { me = await this.get("/api/me"); } catch (_) { me = null; }
@@ -46,20 +46,30 @@ window.MF = {
         el.querySelectorAll("input,button,select,textarea").forEach(i => i.disabled = true);
       });
     }
-    this.renderChainHint();
+    // 归档/解压/校验首屏改用聚合 board 自带 triage，可关闭自动联读以压窄瀑布。
+    if (!opts || opts.chainHint !== false) this.renderChainHint();
+  },
+  renderTriage(box, data) {
+    if (!box) return;
+    data = data || {};
+    if (!data.items || !data.items.length) {
+      box.innerHTML = '<span class="chip ok">当前无阻断提示</span>';
+      return;
+    }
+    box.innerHTML = "<p class=\"muted\">共 " + data.count + " 条</p><ul>" +
+      data.items.slice(0, 12).map(i => "<li>" + this.chipForStatus(i.kind) + " " + this.esc(i.ref) + " · " + this.esc(i.text) + "</li>").join("") +
+      "</ul>";
   },
   renderChainHint() {
     const box = document.getElementById("triage-hint");
     if (!box) return;
-    this.get("/api/gate/triage").then((data) => {
-      if (!data.items || !data.items.length) {
-        box.innerHTML = '<span class="chip ok">当前无阻断提示</span>';
-        return;
-      }
-      box.innerHTML = "<p class=\"muted\">共 " + data.count + " 条</p><ul>" +
-        data.items.slice(0, 12).map(i => "<li>" + this.chipForStatus(i.kind) + " " + i.ref + " · " + i.text + "</li>").join("") +
-        "</ul>";
-    }).catch((e) => { box.textContent = e.message || String(e); });
+    this.get("/api/gate/triage").then((data) => this.renderTriage(box, data))
+      .catch((e) => { box.textContent = e.message || String(e); });
+  },
+  esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   },
   renderReadiness(el, readiness) {
     if (!el || !readiness) return;

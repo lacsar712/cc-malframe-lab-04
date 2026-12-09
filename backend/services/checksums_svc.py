@@ -4,12 +4,37 @@ from __future__ import annotations
 from typing import Any
 from db import audit, connect, now_iso
 from services.policy import validate_status
+from services import chain_lock
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute("SELECT * FROM checksum_verify ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
+
+
+def queue() -> dict[str, Any]:
+    """校验排队对账：每行独立灯态（绿灯以收口锁通过+摘要匹配为前提）。"""
+    items = chain_lock.checksum_queue()
+    return {
+        "title": "校验排队 · 收口对账",
+        "items": items,
+        "reconcile": chain_lock.reconcile(),
+        "rule": "只按校验排队自身链路对账判定，不随归档列表筛选变色；未收口影子展档一律红灯",
+    }
+
+
+def board() -> dict[str, Any]:
+    from services.mal_gate import triage as gate_triage
+    return {
+        "title": "校验和核验",
+        "items": list_items(200),
+        "summary": summarize(),
+        "queue": queue(),
+        "locks": {"keys": chain_lock.lock_board()},
+        "reconcile": chain_lock.reconcile(),
+        "triage": gate_triage(),
+    }
 
 
 def get_item(item_id: int) -> dict[str, Any] | None:
